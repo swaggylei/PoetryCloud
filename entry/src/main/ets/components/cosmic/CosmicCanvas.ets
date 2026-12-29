@@ -7,6 +7,12 @@ import { ParticleSystem } from './ParticleSystem'
 import { GalaxyRenderer } from './GalaxyRenderer'
 import { StarType, PlanetType } from '../../model/CosmicEntity'
 
+// 背景星点共用的颜色通道，避免逐帧重复转换为十六进制
+const BYTE_HEX: string[] = []
+for (let i: number = 0; i < 256; i++) {
+  BYTE_HEX.push(i.toString(16).padStart(2, '0'))
+}
+
 /**
  * 宇宙画布 — 主渲染引擎
  * 分层渲染星空、星云、星系、恒星、行星
@@ -176,11 +182,18 @@ export struct CosmicCanvas {
       ctx.fill()
     }
 
-    // 背景星点（3000颗，比原来400颗密集很多）
+    // 背景星点共用同一帧的闪烁时间
+    const twinkleTime: number = Date.now() * 0.0015
     const camX = this.coordinator.cameraX
     const camY = this.coordinator.cameraY
     for (let i = 0; i < 2800; i++) {
       const seed = i * 7919 + 17
+      // 闪烁 + 颜色变化
+      const twinkle = 0.4 + 0.6 * Math.sin(twinkleTime + seed * 0.001)
+      const brightness = 0.15 + ((seed % 85) / 100) * 0.85
+      const alpha = Math.floor(brightness * twinkle * 255)
+      if (alpha < 20) continue
+
       let sx = ((seed * 6271 + 31) % 10000) / 10000 * w
       let sy = ((seed * 5323 + 41) % 10000) / 10000 * h
 
@@ -188,12 +201,6 @@ export struct CosmicCanvas {
       const parallax = 0.02 + ((seed % 100) / 100) * 0.06
       sx = ((sx - camX * parallax) % w + w) % w
       sy = ((sy - camY * parallax) % h + h) % h
-
-      // 闪烁 + 颜色变化
-      const twinkle = 0.4 + 0.6 * Math.sin(Date.now() * 0.0015 + seed * 0.001)
-      const brightness = 0.15 + ((seed % 85) / 100) * 0.85
-      const alpha = Math.floor(brightness * twinkle * 255)
-      if (alpha < 20) continue
 
       // 颜色：大部分白+蓝白+少量暖色
       const colorRoll = seed % 10
@@ -203,9 +210,9 @@ export struct CosmicCanvas {
       else if (colorRoll < 9) { r = 255; g = 235; b = 200 }
       else { r = 255; g = 200; b = 200 }
 
-      const rr = Math.floor(r * brightness * twinkle).toString(16).padStart(2, '0')
-      const gg = Math.floor(g * brightness * twinkle).toString(16).padStart(2, '0')
-      const bb = Math.floor(b * brightness * twinkle).toString(16).padStart(2, '0')
+      const rr: string = BYTE_HEX[Math.floor(r * brightness * twinkle)]
+      const gg: string = BYTE_HEX[Math.floor(g * brightness * twinkle)]
+      const bb: string = BYTE_HEX[Math.floor(b * brightness * twinkle)]
       ctx.fillStyle = '#' + rr + gg + bb
 
       const size = 0.3 + ((seed % 30) / 30) * 1.8
